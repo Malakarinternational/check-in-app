@@ -112,10 +112,44 @@
       opacity: 0.55;
       mix-blend-mode: multiply;
     }
+    .motion-btn {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom) + 14px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 103;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid #2a2a2a;
+      background: #1c1c1dcc;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    .motion-btn[hidden] { display: none; }
+    .motion-debug {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom) + 62px);
+      left: 10px;
+      z-index: 104;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #fff;
+      background: rgba(0,0,0,0.65);
+      padding: 6px 8px;
+      border-radius: 8px;
+      max-width: 70%;
+      word-break: break-all;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
   <div class="squiggle" id="squiggle" aria-hidden="true"></div>
+  <button class="motion-btn" id="motionBtn" type="button" onclick="enableMotion()">Enable motion</button>
+  <div class="motion-debug" id="motionDebug">state: init</div>
   <div class="hidden-trigger" onclick="hideTransitionImage()" aria-label="Close overlay"></div>
   <img src="https://i.ibb.co/2q26skg/Frame-3.png" alt="Top bar" class="sticky-navbar-top" />
   <div class="number-nav" aria-label="Quick navigation">
@@ -123,11 +157,12 @@
     <button onclick="scrollToSection(2)">2</button>
   </div>
   <div class="app-content" id="content">
+    <div class="section" id="s1" data-overlay="https://i.ibb.co/SDXLHz73/Ryan-Silver-1.png" data-overlay-link="https://ibb.co/44mtPZq" onclick="showTransitionImage(this)">
     <div class="section" id="s1" data-overlay="https://i.ibb.co/SDXLHz73/Ryan-Silver-1.png" data-overlay-link="https://ibb.co/nM85dQrH" onclick="showTransitionImage(this)">
-      <img src="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" alt="First Section" class="background-image" loading="lazy" />
+      <img src="https://i.ibb.co/jZbkwmn/Frame-10.png" alt="First Section" class="background-image" loading="lazy" />
     </div>
     <div class="section" id="s2" data-overlay="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" data-overlay-link="https://ibb.co/nM85dQrH" onclick="showTransitionImage(this)">
-      <img src="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" class="background-image" loading="lazy" />
+      <img src="https://i.ibb.co/1QbssJv/Iphone-13-pro-max-4-3-1.png" class="background-image" loading="lazy" />
     </div>
   </div>
   <div class="transition-container" id="transitionContainer" role="dialog" aria-modal="true">
@@ -158,6 +193,74 @@
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-</script>
+    // --- gyro / parallax squiggle (approximation of Service NSW) ---
+    var motionEnabled = false;
+    var targetX = 0, targetY = 0, targetRot = 0, targetScale = 1;
+    var currentX = 0, currentY = 0, currentRot = 0, currentScale = 1;
+    var squiggle = null;
+    var motionEventCount = 0;
+    var lastGamma = null, lastBeta = null;
+    function setDebug(state) {
+      var d = document.getElementById('motionDebug');
+      if (d) d.textContent = state + ' | events:' + motionEventCount + ' | g:' + lastGamma + ' b:' + lastBeta;
+    }
+    function enableMotion() {
+      var btn = document.getElementById('motionBtn');
+      if (btn) btn.hidden = true;
+      setDebug('requesting');
+      // iOS 13+ gates devicemotion / deviceorientation behind a permission prompt
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(function (state) {
+          setDebug('perm:' + state);
+          if (state === 'granted') startMotion();
+          else { var btn2 = document.getElementById('motionBtn'); if (btn2) btn2.hidden = false; setDebug('denied, btn re-shown'); }
+        }).catch(function(e){ setDebug('err:' + e); var btn3 = document.getElementById('motionBtn'); if (btn3) btn3.hidden = false; });
+        return;
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().then(function (state) {
+          setDebug('perm:' + state);
+          if (state === 'granted') startMotion();
+          else { var btn4 = document.getElementById('motionBtn'); if (btn4) btn4.hidden = false; }
+        }).catch(function(e){ setDebug('err:' + e); var btn5 = document.getElementById('motionBtn'); if (btn5) btn5.hidden = false; });
+        return;
+      }
+      setDebug('no-prompt');
+      startMotion();
+    }
+    function startMotion() {
+      motionEnabled = true;
+      var btn = document.getElementById('motionBtn');
+      if (btn) btn.hidden = true;
+      setDebug('running');
+      squiggle = document.getElementById('squiggle');
+      if (!squiggle) return;
+      window.addEventListener('deviceorientation', onOrient);
+      window.requestAnimationFrame(tick);
+    }
+    function onOrient(e) {
+      motionEventCount++;
+      lastGamma = e.gamma;
+      lastBeta = e.beta;
+      setDebug('running');
+      if (e.gamma === null || e.gamma === undefined) return; // beta may be null on iOS
+      var g = Math.max(-40, Math.min(40, e.gamma));
+      var b = (e.beta == null) ? 0 : Math.max(-40, Math.min(40, e.beta));
+      targetX = -g / 40 * 70;   // px translateX
+      targetY = b / 40 * 55;    // px translateY
+      targetRot = g / 40 * 6;   // degrees rotate
+      targetScale = 1 + Math.abs(g) / 40 * 0.06;
+    }
+    function tick() {
+      currentX += (targetX - currentX) * 0.10;
+      currentY += (targetY - currentY) * 0.10;
+      currentRot += (targetRot - currentRot) * 0.10;
+      currentScale += (targetScale - currentScale) * 0.10;
+      if (squiggle) {
+        squiggle.style.transform = 'translate3d(' + currentX + 'px,' + currentY + 'px,0) rotate(' + currentRot + 'deg) scale(' + currentScale + ')';
+      }
+      requestAnimationFrame(tick);
+    }
+  </script>
 </body>
 </html>
