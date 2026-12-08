@@ -1,4 +1,4 @@
-const CACHE = "snws-v4";
+const CACHE = "snws-v5";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
