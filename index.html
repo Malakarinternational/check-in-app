@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Photo Viewer">
   <title>Photo Viewer</title>
 
   <style>
@@ -14,53 +14,48 @@
     body {
       margin: 0;
       background: #fff;
-      color: #182032;
+      color: #172033;
       font-family: system-ui, sans-serif;
     }
 
-    #gallery {
+    main {
       max-width: 48rem;
       margin: auto;
       padding: calc(1rem + env(safe-area-inset-top)) 1rem 2rem;
     }
 
-    button, a {
-      font: inherit;
-    }
-
     button {
       min-height: 44px;
       padding: 0.5rem 1rem;
-      border: 1px solid #cdd4df;
+      border: 1px solid #cbd5e1;
       border-radius: 10px;
-      background: #f1f5ff;
+      background: #eff6ff;
       color: inherit;
+      font: inherit;
       cursor: pointer;
     }
 
-    .image-trigger {
+    .photo-button {
       display: block;
       width: 100%;
       margin-top: 1rem;
-      padding: 2rem 1rem;
+      padding: 1.5rem;
     }
 
-    body.viewer-open {
-      overflow: hidden;
-    }
+    body.viewer-open { overflow: hidden; }
 
-    .viewer {
+    .transition-container {
       position: fixed;
       inset: 0;
       overflow-y: auto;
-      background: #fff;
       padding-bottom: env(safe-area-inset-bottom);
+      background: #fff;
       visibility: hidden;
       transform: translateX(100%);
       transition: transform 280ms ease, visibility 280ms;
     }
 
-    .viewer.is-open {
+    .transition-container.is-open {
       visibility: visible;
       transform: translateX(0);
     }
@@ -68,92 +63,90 @@
     .viewer-bar {
       position: sticky;
       top: 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
+      z-index: 1;
       padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
       background: #fff;
-      border-bottom: 1px solid #cdd4df;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .photo-link {
+      display: block;
+      max-width: 48rem;
+      margin: auto;
     }
 
     .transition-image {
       display: block;
       width: 100%;
-      max-width: 48rem;
       height: auto;
-      margin: auto;
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .viewer { transition: none; }
+      .transition-container { transition: none; }
     }
   </style>
 </head>
-
 <body>
   <main id="gallery">
     <h1>Photo Viewer</h1>
-    <button type="button" data-open-viewer aria-label="Open image 1">1</button>
-    <button type="button" class="image-trigger" data-open-viewer>Open image</button>
+    <button type="button" data-open-photo aria-label="Open photo 1">1</button>
+    <button type="button" class="photo-button" data-open-photo>Open photo</button>
   </main>
 
-  <section
-    id="transitionContainer"
-    class="viewer"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Photo 1"
-    inert
-  >
+  <section id="transitionContainer"
+           class="transition-container"
+           role="dialog"
+           aria-modal="true"
+           aria-label="Photo viewer"
+           inert>
     <header class="viewer-bar">
-      <button type="button" id="close-viewer">← Back</button>
-      <a href="https://ibb.co/LDzGB3hZ" target="_blank" rel="noopener">
-        Open original
-      </a>
+      <button type="button" id="closePhoto">← Back</button>
     </header>
 
-    <!-- Change this src to replace the image that appears after tapping. -->
-    <img
-      src="https://i.ibb.co/SDXLHz73/Ryan-Silver-1.png"
-      alt="Photo 1"
-      class="transition-image"
-    >
+    <!-- IMAGE THAT APPEARS AFTER TAPPING BUTTON 1 -->
+    <a class="photo-link"
+       href="https://ibb.co/LDzGB3hZ"
+       target="_blank"
+       rel="noopener">
+      <img src="https://i.ibb.co/SDXLHz73/Ryan-Silver-1.png"
+           alt="Open original photo on ImgBB"
+           class="transition-image">
+    </a>
   </section>
 
   <script>
     const gallery = document.getElementById("gallery");
     const viewer = document.getElementById("transitionContainer");
-    const closeButton = document.getElementById("close-viewer");
-    let opener;
+    const closeButton = document.getElementById("closePhoto");
+    let openingButton;
 
-    function openViewer(event) {
-      opener = event.currentTarget;
+    function openPhoto(event) {
+      openingButton = event.currentTarget;
       viewer.scrollTop = 0;
       viewer.inert = false;
       viewer.classList.add("is-open");
-      document.body.classList.add("viewer-open");
       gallery.inert = true;
+      document.body.classList.add("viewer-open");
       closeButton.focus();
     }
 
-    function closeViewer() {
-      viewer.classList.remove("is-open");
+    function closePhoto() {
       viewer.inert = true;
-      document.body.classList.remove("viewer-open");
+      viewer.classList.remove("is-open");
       gallery.inert = false;
-      opener?.focus();
+      document.body.classList.remove("viewer-open");
+      openingButton.focus();
     }
 
-    document.querySelectorAll("[data-open-viewer]").forEach((button) => {
-      button.addEventListener("click", openViewer);
+    document.querySelectorAll("[data-open-photo]").forEach((button) => {
+      button.addEventListener("click", openPhoto);
     });
 
-    closeButton.addEventListener("click", closeViewer);
+    closeButton.addEventListener("click", closePhoto);
 
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !viewer.inert) {
-        closeViewer();
+        closePhoto();
       }
     });
   </script>
