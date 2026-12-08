@@ -91,26 +91,68 @@
       backdrop-filter: blur(6px);
     }
     .number-nav button:active { transform: scale(0.98); }
+    .squiggle {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 38%;
+      z-index: 9;
+      pointer-events: none;
+      background: linear-gradient(115deg,
+        rgba(255,0,120,0.9), rgba(255,150,60,0.9), rgba(255,230,80,0.9),
+        rgba(60,255,140,0.9), rgba(60,180,255,0.9), rgba(160,80,255,0.9),
+        rgba(255,0,160,0.9));
+      background-size: 300% 300%;
+      animation: swirl 12s ease-in-out infinite;
+      filter: blur(28px) saturate(1.5);
+      transform: translate3d(0,0,0);
+      will-change: transform;
+      border-radius: 0 0 50% 50% / 0 0 60% 60%;
+      clip-path: ellipse(85% 70% at 50% 0%);
+    }
+    @keyframes swirl {
+      0%,100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+    .motion-btn {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom) + 14px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 103;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid #2a2a2a;
+      background: #1c1c1dcc;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    .motion-btn[hidden] { display: none; }
   </style>
 </head>
 <body>
+  <div class="squiggle" id="squiggle" aria-hidden="true"></div>
+  <button class="motion-btn" id="motionBtn" type="button" onclick="enableMotion()">Enable motion</button>
   <div class="hidden-trigger" onclick="hideTransitionImage()" aria-label="Close overlay"></div>
   <img src="https://i.ibb.co/2q26skg/Frame-3.png" alt="Top bar" class="sticky-navbar-top" />
   <div class="number-nav" aria-label="Quick navigation">
-    <button onclick="showTransitionImage()">1</button>
+    <button onclick="showTransitionImage(document.getElementById('s1'))">1</button>
     <button onclick="scrollToSection(2)">2</button>
   </div>
   <div class="app-content" id="content">
-    <div class="section" id="s1" onclick="showTransitionImage()">
+    <div class="section" id="s1" data-overlay="https://i.ibb.co/SDXLHz73/Ryan-Silver-1.png" data-overlay-link="https://ibb.co/44mtPZq" onclick="showTransitionImage(this)">
       <img src="https://i.ibb.co/jZbkwmn/Frame-10.png" alt="First Section" class="background-image" loading="lazy" />
     </div>
-    <div class="section" id="s2">
+    <div class="section" id="s2" data-overlay="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" data-overlay-link="https://ibb.co/nM85dQrH" onclick="showTransitionImage(this)">
       <img src="https://i.ibb.co/1QbssJv/Iphone-13-pro-max-4-3-1.png" class="background-image" loading="lazy" />
     </div>
   </div>
   <div class="transition-container" id="transitionContainer" role="dialog" aria-modal="true">
-    <a href="https://ibb.co/44mtPZq" target="_blank" rel="noopener">
-      <img src="https://i.ibb.co/chX7f2JG/Ryan-Silver-2.png" alt="Overlay" class="transition-image" />
+    <a id="transitionLink" href="https://ibb.co/44mtPZq" target="_blank" rel="noopener">
+      <img id="transitionImage" src="https://i.ibb.co/chX7f2JG/Ryan-Silver-2.png" alt="Overlay" class="transition-image" />
     </a>
   </div>
   <script>
@@ -119,7 +161,13 @@
         navigator.serviceWorker.register('./service-worker.js').catch(console.error);
       });
     }
-    function showTransitionImage() {
+    function showTransitionImage(section) {
+      if (section) {
+        const img = section.getAttribute('data-overlay');
+        const link = section.getAttribute('data-overlay-link');
+        if (img) document.getElementById('transitionImage').src = img;
+        if (link) document.getElementById('transitionLink').href = link;
+      }
       document.getElementById('transitionContainer').style.left = '0';
     }
     function hideTransitionImage() {
@@ -128,6 +176,55 @@
     function scrollToSection(n) {
       const el = document.getElementById('s' + n);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // --- gyro / parallax squiggle (approximation of Service NSW) ---
+    var motionEnabled = false;
+    var targetX = 0, targetY = 0, currentX = 0, currentY = 0;
+    var squiggle = null;
+    function enableMotion() {
+      var btn = document.getElementById('motionBtn');
+      // iOS 13+ gates devicemotion / deviceorientation behind a permission prompt
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(function (state) {
+          if (state === 'granted') startMotion();
+        }).catch(function(){});
+        return;
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().then(function (state) {
+          if (state === 'granted') startMotion();
+        }).catch(function(){});
+        return;
+      }
+      startMotion();
+    }
+    function startMotion() {
+      motionEnabled = true;
+      var btn = document.getElementById('motionBtn');
+      if (btn) btn.hidden = true;
+      squiggle = document.getElementById('squiggle');
+      if (!squiggle) return;
+      // CSS variables for cheap GPU transforms; no layout thrash.
+      window.addEventListener('deviceorientation', onOrient);
+      window.requestAnimationFrame(tick);
+    }
+    function onOrient(e) {
+      if (e.gamma === null || e.gamma === undefined) return; // beta may be null on iOS
+      // gamma: -90 (top-left) .. +90 (top-right). beta: -180..+180 (top to bottom).
+      // Clamp to a comfortable range and normalise to [-1, 1].
+      var g = Math.max(-40, Math.min(40, e.gamma));
+      var b = (e.beta == null) ? 0 : Math.max(-40, Math.min(40, e.beta));
+      targetX = -g / 40 * 60;   // px translateX
+      targetY = b / 40 * 40;    // px translateY
+    }
+    function tick() {
+      currentX += (targetX - currentX) * 0.12;
+      currentY += (targetY - currentY) * 0.12;
+      if (squiggle) {
+        squiggle.style.transform = 'translate3d(' + currentX + 'px,' + currentY + 'px,0)';
+      }
+      requestAnimationFrame(tick);
     }
   </script>
 </body>
