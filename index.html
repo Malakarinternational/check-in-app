@@ -62,10 +62,10 @@
     .transition-container::-webkit-scrollbar { display: none; }
     .transition-image { width: 100%; height: auto; display: block; }
     .back-btn {
-      position: fixed;
+      position: absolute;
       top: calc(env(safe-area-inset-top) + 10px);
       left: 10px;
-      z-index: 102;
+      z-index: 5;
       width: 44px;
       height: 44px;
       border-radius: 12px;
@@ -87,16 +87,6 @@
       transform: scale(0.8);
     }
     .back-btn.visible { opacity: 1; pointer-events: auto; transform: scale(1); }
-    .hidden-trigger {
-      position: fixed;
-      top: calc(env(safe-area-inset-top) + 10px);
-      left: 10px;
-      width: 40px;
-      height: 40px;
-      background-color: transparent;
-      z-index: 101;
-      cursor: pointer;
-    }
     .number-nav {
       position: fixed;
       top: calc(env(safe-area-inset-top) + 60px);
@@ -142,22 +132,17 @@
 </head>
 <body>
   <div class="squiggle" id="squiggle" aria-hidden="true"></div>
-  <div class="hidden-trigger" onclick="hideTransitionImage()" aria-label="Close overlay"></div>
   <img src="https://i.ibb.co/2q26skg/Frame-3.png" alt="Top bar" class="sticky-navbar-top" />
   <div class="number-nav" aria-label="Quick navigation">
     <button onclick="showTransitionImage(document.getElementById('s1'))">1</button>
-    <button onclick="scrollToSection(2)">2</button>
   </div>
   <div class="app-content" id="content">
     <div class="section" id="s1" data-overlay="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" data-overlay-link="https://ibb.co/nM85dQrH" onclick="showTransitionImage(this)">
       <img src="https://i.ibb.co/jZbkwmn/Frame-10.png" alt="First Section" class="background-image" loading="lazy" />
     </div>
-    <div class="section" id="s2" data-overlay="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" data-overlay-link="https://ibb.co/nM85dQrH" onclick="showTransitionImage(this)">
-      <img src="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" class="background-image" loading="lazy" />
-    </div>
   </div>
   <div class="transition-container" id="transitionContainer" role="dialog" aria-modal="true">
-    <button class="back-btn" id="backBtn" type="button" onclick="hideTransitionImage()" aria-label="Back">&#8249;</button>
+    <button class="back-btn" id="backBtn" type="button" onclick="event.stopPropagation();hideTransitionImage()" aria-label="Back">&#8249;</button>
     <a id="transitionLink" href="https://ibb.co/44mtPZq" target="_blank" rel="noopener">
       <img id="transitionImage" src="https://i.ibb.co/F4qjZ86S/Ryan-Silver-2.png" alt="Overlay" class="transition-image" />
     </a>
@@ -177,10 +162,12 @@
       }
       document.getElementById('transitionContainer').style.left = '0';
       var b = document.getElementById('backBtn'); if (b) b.classList.add('visible');
+      var nav = document.querySelector('.number-nav'); if (nav) nav.style.display = 'none';
     }
     function hideTransitionImage() {
       document.getElementById('transitionContainer').style.left = '100%';
       var b = document.getElementById('backBtn'); if (b) b.classList.remove('visible');
+      var nav = document.querySelector('.number-nav'); if (nav) nav.style.display = '';
     }
     function scrollToSection(n) {
       const el = document.getElementById('s' + n);
